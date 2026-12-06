@@ -1,0 +1,11 @@
+import './pantalla.css';
+import {gate,db,message} from './event-auth.js';
+const welcome=document.querySelector('#welcome'),subtitle=document.querySelector('#subtitle'),connection=document.querySelector('#connection');
+let cursor=0,queue=[],showTimer,pollTimer,channel,running=false,polling=false,showing=false,generation=0;
+function idle(){welcome.textContent='Bienvenidas, familias.';subtitle.textContent='El vuelo de la Navidad';}
+function next(){if(showing||!queue.length)return;const item=queue.shift();if(!item.apellidos||item.demo){sessionStorage.setItem('copphu-cursor',String(item.id));next();return;}showing=true;welcome.textContent='¡Bienvenida, familia '+item.apellidos+'!';subtitle.textContent='Nos alegra compartir esta Navidad con ustedes.';showTimer=setTimeout(()=>{sessionStorage.setItem('copphu-cursor',String(item.id));showing=false;idle();next();},14000);}
+async function poll(){if(!running||polling)return;polling=true;const epoch=generation;try{const {data,error}=await db.from('llegadas').select('id,apellidos,demo').gt('id',cursor).order('id').limit(200);if(epoch!==generation)return;if(error)throw error;for(const item of data){cursor=Math.max(cursor,Number(item.id));queue.push(item);}connection.textContent='Conectado';next();}catch{connection.textContent='Sin conexión. Reintentando…';}finally{polling=false;}}
+async function start(){running=true;const saved=sessionStorage.getItem('copphu-cursor');if(saved!==null)cursor=Number(saved)||0;else{const {data,error}=await db.from('llegadas').select('id').order('id',{ascending:false}).limit(1);if(error)throw error;cursor=Number(data[0]?.id||0);sessionStorage.setItem('copphu-cursor',String(cursor));}channel=db.channel('auditorio').on('postgres_changes',{event:'INSERT',schema:'public',table:'llegadas'},poll).subscribe();pollTimer=setInterval(poll,3000);await poll();}
+function stop(){generation++;running=false;clearInterval(pollTimer);clearTimeout(showTimer);if(channel)db.removeChannel(channel);queue=[];showing=false;idle();}
+document.querySelector('#fullscreen').onclick=()=>document.querySelector('.escena').requestFullscreen?.().catch(()=>message('Usa F11 para pantalla completa.'));
+gate(start,stop).catch(()=>message('No se pudo conectar. Recarga para reintentar.'));

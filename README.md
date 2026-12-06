@@ -31,7 +31,7 @@ La cuenta de NOZZIOLA no se comparte entre proyectos Supabase. No se guardan con
 1. Abre el proyecto **Velada COPPHU**, Authentication → Users → Add user → Create new user.
 2. Usa `25-0881@copphu.unphu.edu.do` y una contraseña única que tú elijas. Como propietario, confirma el correo solo si has verificado que te pertenece; alternativamente usa la invitación de Supabase y completa la verificación.
 3. Al quedar confirmado ese correo, el trigger asigna automáticamente el único puesto de coordinador. Ningún otro correo se activa. No hace falta editar JavaScript ni insertar roles desde el navegador.
-4. Entra en `/admin/` con ese correo y contraseña. Si ya creaste una cuenta sin confirmar, confírmala desde Auth antes de probar.
+4. Entra en `/admin/` con la clave de acceso acordada; el identificador de la cuenta está configurado en `src/login.js`. Si ya creaste una cuenta sin confirmar, confírmala desde Auth antes de probar.
 5. En Auth → URL Configuration configura Site URL con la URL desplegada y agrega las URLs autorizadas de producción/local si utilizas invitaciones o recuperación. Desactiva nuevas inscripciones en Authentication → Sign In / Providers después de crear tu coordinador: las familias no necesitan cuentas.
 
 El correo público de contacto está en `src/config.js`; cambiarlo NO cambia la autorización. Para sustituir al coordinador, un administrador de la base debe hacerlo en SQL Editor después de verificar el nuevo usuario:
@@ -54,7 +54,7 @@ El trigger de alta sigue configurado con el correo original; actualízalo si tam
 - Definidores privados con `search_path=''`, permisos explícitos y wrapper público invoker. La excepción anónima solo registra; no devuelve filas, UUID ni si existía la familia.
 - Un solo coordinador con correo verificado; la tabla privada no tiene políticas cliente deliberadamente (deny-all).
 - Longitudes: apellidos/representante 120, nombre de hijo 100, curso 60. De 1 a 12 hijos. Validación en JS y PostgreSQL.
-- Misma familia y mismos nombres de hijos durante 10 minutos: una sola fila. Mayúsculas, espacios y orden de hijos no importan. Grado y representante no distinguen duplicados. Usa bloqueo transaccional para envíos simultáneos. Los registros de homónimos pueden coincidir: es el criterio solicitado, no identificación oficial.
+- Misma familia y mismos nombres de hijos sin límite de tiempo: una sola fila. Mayúsculas, espacios y orden de hijos no importan. Grado y representante no distinguen duplicados. Usa bloqueo transaccional para envíos simultáneos. Los registros de homónimos pueden coincidir: es el criterio solicitado, no identificación oficial.
 - Honeypot también validado en servidor. Es una barrera básica, NO un CAPTCHA ni límite por IP. Para abuso deliberado añade Turnstile y una Edge Function que valide el token antes de permitir la RPC.
 - Render con `textContent`, sin interpolar datos de familias en HTML. CSV UTF-8 con BOM, separador `;`, comillas escapadas y protección contra fórmulas de Excel.
 - Los datos de menores no se muestran públicamente, ni se guardan en localStorage ni en analítica. Auth sí conserva la sesión del coordinador; cerrar sesión en equipos compartidos.
@@ -111,3 +111,11 @@ cp -n .env.example .env.local
 npm ci
 npm run dev
 ```
+
+
+## Pases y bienvenida en vivo
+Consulta PRUEBA-ENTRADA.md. Rutas /entrada/ y /pantalla/, protegidas por el coordinador. La nueva migración pases_llegadas ya está aplicada en el proyecto alojado; no repetirla. La prueba demo no genera familias ni hijos.
+
+## Actualización de asistencia
+
+Consulta `PRUEBA-ENTRADA.md`. La vista inicial y los totales del panel usan llegadas por escaneo, no altas del formulario. Se conservan los registros para recuperación de pases. El acceso usa Supabase Auth nativo, sin funciones públicas con service-role. No incluyas la clave de acceso en Git.

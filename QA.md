@@ -24,3 +24,23 @@
 - WOFF2 oficiales válidos; Tanker y Bespoke Serif contienen 379/381 caracteres Unicode.
 - PDF renderizado e inspeccionado: QR no tapa fecha, lugar ni aporte. QR del render decodificado con ZXing a la URL pública correcta.
 - No hubo herramienta de navegador disponible para capturas reales; no se afirma verificación visual en navegador ni login real del coordinador aún no creado.
+
+## Actualización de asistencia y clave — 2026-12-05
+
+- `npm test`: validación y CSV, PostgreSQL local con RLS y funciones, duplicados permanentes, escaneo idempotente, DOM del formulario y panel. Una familia pendiente no se incluye en los contadores; la vista Registradas sí la muestra.
+- Supabase: respaldo previo fuera del repositorio. Migraciones aplicadas una vez; prueba transaccional de registro, duplicado tras dos días, escaneo y repetición con ROLLBACK. No se dejaron familias ficticias ni llegadas.
+- Acceso nativo Auth: clave verificada con respuesta 200 y en navegador. La alternativa Edge fue rechazada por revisión automática y descartada; sus tablas y funciones se retiraron. Ninguna función pública emite sesiones con service-role.
+- Chromium real, 1440 px y 390 px: acceso administrativo, cero asistentes con registro pendiente, escáner sin enlaces ni demo, pantalla sin selector demo, confirmación QR móvil con respuesta de registro simulada. Sin errores JavaScript ni desbordamiento horizontal. Red de Supabase encaminada por Node con validación TLS por el certificado proxy del entorno; no se desactivó TLS.
+- Capturas de revisión: `/tmp/velada-admin.png`, `/tmp/velada-entrada.png`, `/tmp/velada-pase-mobile.png` (fuera del ZIP).
+- Cámara física, impresora y proyector necesitan comprobación en el colegio.
+- Avisos existentes de Supabase: tablas privadas sin políticas intencionalmente inaccesibles; protección de contraseñas filtradas desactivada: https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection
+- La detección de duplicados usa apellidos + nombres de hijos; no identifica automáticamente errores de escritura. Recuperación desde otro dispositivo requiere coordinación.
+
+## Corrección de asistencia y recuperación
+
+- Causa confirmada: `llegadas.familia_id` es UNIQUE. PostgREST entrega la relación `llegadas` como objeto o null; el panel esperaba un array y fallaba al renderizar familias que sí habían ingresado. Se normalizó la lectura, con pruebas de objeto, null y compatibilidad con array.
+- Navegador real: el API devuelve una llegada y el panel muestra una familia y un hijo asistente. Se comprobó la vista Sin ingreso. No se modificaron registros reales.
+- Recuperación trasladada al escáner, con búsqueda, verificación de datos, confirmación de reemplazo, estado de ingreso y descarga del QR. Prueba móvil con respuestas simuladas para no invalidar pases reales.
+- Cola: prueba automatizada con tres llegadas y temporizadores controlados; 14 segundos por familia, sin interrupción al llegar nuevos eventos, orden y cursor confirmados.
+- Capturas: `/tmp/velada-comparison.png`, `/tmp/velada-recovery-mobile.png`.
+- No se cambiaron esquemas, permisos, contraseñas ni datos de producción.

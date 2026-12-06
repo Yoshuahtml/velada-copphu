@@ -1,5 +1,5 @@
 import {PGlite} from '@electric-sql/pglite';import {readFileSync,readdirSync} from 'node:fs';import assert from 'node:assert/strict';
-const pg=new PGlite();await pg.exec(`create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth to anon,authenticated;grant execute on function auth.uid() to anon,authenticated;`);
+const pg=new PGlite();await pg.exec(`create role service_role;create role anon;create role authenticated;create schema auth;create function auth.role() returns text language sql stable as $$select current_setting('request.jwt.claim.role',true)$$;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth to anon,authenticated;grant execute on function auth.uid() to anon,authenticated;`);
 for(const f of readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')).sort())await pg.exec(readFileSync('supabase/migrations/'+f,'utf8'));
 const admin='10000000-0000-4000-8000-000000000001',other='10000000-0000-4000-8000-000000000002';await pg.exec(`insert into auth.users values('${admin}','25-0881@copphu.unphu.edu.do',null),('${other}','other@example.invalid',now());`);
 assert.equal((await pg.query('select count(*)::int n from velada_privada.coordinador')).rows[0].n,0);
@@ -9,5 +9,23 @@ const send=(name='Pérez Peña',kids=[{nombre:'Ana',grado:'3º'},{nombre:'José'
 await pg.exec('set role anon');await send();await send(' pérez   peña ',[{nombre:'JOSÉ',grado:'4º'},{nombre:' ana '}]);await assert.rejects(()=>pg.query('select * from familias'));await assert.rejects(()=>pg.query('select * from hijos'));await assert.rejects(()=>pg.exec("insert into familias(apellidos,firma)values('spam',repeat('a',32))"));await assert.rejects(()=>pg.exec('delete from familias'));await assert.rejects(()=>send('Peña',[]));await assert.rejects(()=>send('Peña',[{nombre:'a'.repeat(101)}]));await assert.rejects(()=>send('Peña',[{nombre:'Ana',grado:{}}]));await send('BOT',[{nombre:'BOT'}],'spam');
 await login(other);assert.equal((await pg.query('select es_coordinador() v')).rows[0].v,false);assert.equal((await pg.query('select count(*)::int n from familias')).rows[0].n,0);await pg.exec('delete from familias');await assert.rejects(()=>pg.exec(`insert into velada_privada.coordinador values(true,'${other}')`));
 await login(admin);assert.equal((await pg.query('select es_coordinador() v')).rows[0].v,true);assert.equal((await pg.query('select count(*)::int n from familias')).rows[0].n,1);assert.equal((await pg.query('select count(*)::int n from hijos')).rows[0].n,2);await assert.rejects(()=>pg.exec("update familias set apellidos='changed'"));
-await pg.exec("reset role;update familias set creado_en=now()-interval '11 minutes';set role anon");await send();await login(admin);assert.equal((await pg.query('select count(*)::int n from familias')).rows[0].n,2);await pg.exec('delete from familias');assert.equal((await pg.query('select count(*)::int n from hijos')).rows[0].n,0);
-await pg.close();console.log('PASS PostgreSQL: anonimato sin lectura, límites, atomicidad, deduplicación, honeypot, ventana de 10 min, coordinador único verificado, otros usuarios sin acceso, borrado en cascada.');
+await pg.exec("reset role;update familias set creado_en=now()-interval '11 minutes';set role anon");await send();await login(admin);assert.equal((await pg.query('select count(*)::int n from familias')).rows[0].n,1);await pg.exec('delete from familias');assert.equal((await pg.query('select count(*)::int n from hijos')).rows[0].n,0);
+// Pass ownership, retry, consent, admission idempotency and protected event feed.
+await pg.exec('reset role; set role anon');
+const t='a'.repeat(64),t2='b'.repeat(64);
+const register=(token,show=true)=>pg.query("select registrar_con_pase('Prueba pases','Tutor','[{\"nombre\":\"Niño ficticio\"}]'::jsonb,'',$1,$2) r",[token,show]);
+assert.equal((await register(t)).rows[0].r.pase,true);
+assert.equal((await register(t)).rows[0].r.pase,true);
+assert.equal((await register(t2)).rows[0].r.pase,false);
+await assert.rejects(()=>pg.query('select * from llegadas'));
+await assert.rejects(()=>pg.query('select escanear_pase($1)',[t]));
+await login(other);await assert.rejects(()=>pg.query('select escanear_pase($1)',[t]));
+await login(admin);
+assert.equal((await pg.query('select escanear_pase($1) r',[t])).rows[0].r.estado,'registrado');
+assert.equal((await pg.query('select escanear_pase($1) r',[t])).rows[0].r.estado,'repetido');
+assert.equal((await pg.query('select count(*)::int n from llegadas')).rows[0].n,1);
+assert.equal((await pg.query('select apellidos from llegadas')).rows[0].apellidos,'Prueba pases');
+await assert.rejects(()=>pg.query('select emitir_pase($1)',[t2]));
+await login(other);assert.equal((await pg.query('select count(*)::int n from llegadas')).rows[0].n,0);
+console.log('PASS pases: token propio, duplicados sin revelar pase ajeno, escaneo autorizado, un evento por pase, sin pases de prueba, feed protegido.');
+await pg.close();console.log('PASS PostgreSQL: anonimato sin lectura, límites, atomicidad, deduplicación, honeypot, deduplicación permanente, coordinador único verificado, otros usuarios sin acceso, borrado en cascada.');

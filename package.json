@@ -7,12 +7,13 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node --test tests/domain.test.js && node tests/database.js && node tests/ui.js",
+    "test": "node --test tests/domain.test.js tests/queue.test.js && node tests/database.js && node tests/ui.js",
     "qr": "node scripts/qr.js",
     "package": "python3 scripts/package.py"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.119.2"
+    "@supabase/supabase-js": "2.119.2",
+    "jsqr": "1.4.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.0",
